@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity Yard — Physics Sandbox</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171e2e; --panel2:#1e2740;
+    --line:#2b365a; --text:#e8ecf5; --muted:#9aa7c4; --accent:#ffb020;
+    --accent2:#3ec6ff; --green:#3ddc84; --red:#ff5d5d; --purple:#b388ff;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; overflow:hidden;}
+  body{background:var(--bg); color:var(--text); font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; font-size:14px;}
+  #app{display:flex; flex-direction:column; height:100vh;}
+  header{display:flex; align-items:center; gap:14px; padding:8px 14px; background:linear-gradient(90deg,#141b2e,#1b2340); border-bottom:1px solid var(--line); flex:0 0 auto;}
+  header h1{font-size:19px; letter-spacing:.5px; white-space:nowrap;}
+  header h1 span{color:var(--accent);}
+  header .tag{font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:20px; padding:3px 9px; white-space:nowrap;}
+  #stats{display:flex; gap:14px; margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap;}
+  #stats b{color:var(--text); font-variant-numeric:tabular-nums;}
+  #stats .win{color:var(--green); font-weight:700;}
+  #main{flex:1; display:flex; min-height:0;}
+  /* ---- left toolbar ---- */
+  #tools{width:172px; flex:0 0 auto; background:var(--panel); border-right:1px solid var(--line); padding:10px 8px; overflow-y:auto;}
+  #tools h2, #side h2{font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin:12px 4px 6px;}
+  #tools h2:first-child{margin-top:0;}
+  .tool{display:flex; align-items:center; gap:8px; width:100%; text-align:left; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin-bottom:5px; cursor:pointer; font-size:13px;}
+  .tool:hover{border-color:var(--accent2);}
+  .tool.active{background:#2c3a63; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset;}
+  .tool .ic{font-size:17px; width:22px; text-align:center;}
+  .tool kbd{margin-left:auto; font-size:10px; color:var(--muted); background:#0f1420; border:1px solid var(--line); border-radius:4px; padding:1px 5px;}
+  .matrow{display:flex; gap:5px; flex-wrap:wrap; padding:0 2px;}
+  .mat{flex:1 1 44%; border:1px solid var(--line); background:var(--panel2); color:var(--text); border-radius:7px; padding:6px 4px; cursor:pointer; font-size:12px;}
+  .mat.active{border-color:var(--accent); background:#2c3a63;}
+  .mat i{display:block; width:14px; height:14px; border-radius:50%; margin:0 auto 3px;}
+  /* ---- canvas ---- */
+  #stage{flex:1; position:relative; min-width:0; background:#87bfe8;}
+  #game{display:block; width:100%; height:100%; cursor:crosshair; touch-action:none;}
+  #banner{position:absolute; top:10px; left:50%; transform:translateX(-50%); background:rgba(10,14,26,.82); border:1px solid var(--line); border-radius:10px; padding:8px 16px; text-align:center; pointer-events:none; max-width:640px;}
+  #banner h3{font-size:15px;}
+  #banner p{font-size:12px; color:var(--muted); margin-top:2px;}
+  #banner.win{border-color:var(--green); box-shadow:0 0 18px rgba(61,220,132,.35);}
+  #banner.win h3{color:var(--green);}
+  #toast{position:absolute; bottom:12px; left:50%; transform:translateX(-50%); background:rgba(10,14,26,.88); padding:7px 14px; border-radius:20px; font-size:12px; color:var(--text); opacity:0; transition:opacity .3s; pointer-events:none; border:1px solid var(--line);}
+  #help{position:absolute; inset:0; background:rgba(8,11,20,.72); display:none; align-items:center; justify-content:center; z-index:5;}
+  #help .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px 24px; max-width:520px; max-height:86%; overflow-y:auto;}
+  #help h3{margin-bottom:10px;} #help li{margin:4px 0 4px 18px; font-size:13px; color:var(--muted);}
+  #help li b{color:var(--text);}
+  /* ---- right sidebar ---- */
+  #side{width:212px; flex:0 0 auto; background:var(--panel); border-left:1px solid var(--line); padding:10px; overflow-y:auto;}
+  #side label{display:block; font-size:12px; color:var(--muted); margin:10px 2px 3px;}
+  #side label output{float:right; color:var(--text);}
+  input[type=range]{width:100%; accent-color:var(--accent);}
+  .btnrow{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .btn{flex:1 1 45%; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 6px; cursor:pointer; font-size:12px;}
+  .btn:hover{border-color:var(--accent2);}
+  .btn.primary{background:#7a5200; border-color:var(--accent); font-weight:700;}
+  .btn.danger{border-color:#5a2b2b; color:#ffb3b3;}
+  .btn.wide{flex:1 1 100%;}
+  .scene{width:100%; text-align:left; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin-bottom:5px; cursor:pointer; font-size:12px;}
+  .scene:hover{border-color:var(--accent2);}
+  .scene.active{border-color:var(--accent); background:#2c3a63;}
+  .scene small{display:block; color:var(--muted); font-size:11px;}
+  .toggle{display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--muted); padding:6px 2px;}
+  .toggle input{accent-color:var(--accent); width:16px; height:16px;}
+  footer{flex:0 0 auto; background:var(--panel); border-top:1px solid var(--line); padding:5px 14px; font-size:11px; color:var(--muted); display:flex; gap:16px; flex-wrap:wrap;}
+  footer b{color:var(--text);}
+  @media (max-width:900px){ #side{display:none;} #tools{width:140px;} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🏗️ GRAVITY <span>YARD</span></h1>
+    <span class="tag">physics sandbox · 100% offline · no libraries</span>
+    <div id="stats">
+      <span>FPS <b id="stFps">60</b></span>
+      <span>Bodies <b id="stBodies">0</b></span>
+      <span>Score <b id="stScore">0</b></span>
+      <span id="stState">▶ Running</span>
+    </div>
+  </header>
+  <div id="main">
+    <aside id="tools">
+      <h2>Tools</h2>
+      <div id="toolList"></div>
+      <h2>Material</h2>
+      <div class="matrow" id="matList"></div>
+      <h2>Spawn size</h2>
+      <label style="font-size:12px;color:var(--muted);padding:0 2px;">Size <output id="sizeOut">100%</output></label>
+      <input type="range" id="spawnSize" min="40" max="220" value="100">
+      <h2>Quick actions</h2>
+      <div class="btnrow">
+        <button class="btn primary" id="btnPause">⏸ Pause</button>
+        <button class="btn" id="btnReset">↺ Reset</button>
+        <button class="btn danger" id="btnClear">🗑 Clear</button>
+        <button class="btn" id="btnHelp">? Help</button>
+      </div>
+    </aside>
+    <div id="stage">
+      <canvas id="game" width="1280" height="800"></canvas>
+      <div id="banner"><h3 id="bannerTitle">Welcome to Gravity Yard!</h3><p id="bannerText">Drag anything. Spawn balls, planks &amp; balloons. Build a tower, knock it down, blow it up.</p></div>
+      <div id="toast"></div>
+      <div id="help"><div class="card">
+        <h3>How to play Gravity Yard</h3>
+        <ul>
+          <li><b>Grab tool (V):</b> drag any object, fling it, spin it. Hold <b>Shift</b> while dragging to spin.</li>
+          <li><b>Spawn tools (1–6):</b> click the canvas to drop a ball, box, plank, wheel, balloon or bomb.</li>
+          <li><b>Rope (9):</b> click two objects to tie them together. <b>Pin (8):</b> click an object to nail it in place (click again to free it).</li>
+          <li><b>Blast (0):</b> click anywhere for an explosion. <b>Eraser (7):</b> click objects to delete them.</li>
+          <li><b>Space</b> pause · <b>R</b> reset scene · <b>C</b> clear loose objects · <b>G</b> cycle gravity (Earth / Moon / Zero-G / Upside-down) · <b>M</b> mute · <b>S</b> save · <b>L</b> load · <b>H</b> help</li>
+          <li><b>← →</b> drive any car (wheels spin) · <b>↑</b> jump the car a little · mouse wheel zooms the view.</li>
+          <li><b>Challenges:</b> pick a scene on the right — knock down the dominoes, get the ball across the bridge gap, stack above the line, or blast the star off its pedestal. Win and you score!</li>
+          <li>Everything runs offline in this one file — no network, no libraries, custom physics engine.</li>
+        </ul>
+        <div class="btnrow"><button class="btn primary wide" id="btnCloseHelp">Got it — back to smashing</button></div>
+      </div></div>
+    </div>
+    <aside id="side">
+      <h2>Scenes &amp; challenges</h2>
+      <div id="sceneList"></div>
+      <h2>World</h2>
+      <label>Gravity <output id="gravOut">980 px/s²</output></label>
+      <input type="range" id="gravity" min="-600" max="2200" value="980" step="20">
+      <label>Wind <output id="windOut">0</output></label>
+      <input type="range" id="wind" min="-400" max="400" value="0" step="10">
+      <label>Slow motion <output id="slowOut">1.0×</output></label>
+      <input type="range" id="slowmo" min="10" max="100" value="100" step="5">
+      <label>Bounciness <output id="bounceOut">0.35</output></label>
+      <input type="range" id="bounce" min="0" max="95" value="35" step="5">
+      <div class="toggle"><span>🔊 Sound effects</span><input type="checkbox" id="snd" checked></div>
+      <div class="toggle"><span>✨ Particle effects</span><input type="checkbox" id="fx" checked></div>
+      <div class="toggle"><span>📏 Show grid &amp; guides</span><input type="checkbox" id="grid" checked></div>
+      <h2>Save</h2>
+      <div class="btnrow">
+        <button class="btn" id="btnSave">💾 Save build</button>
+        <button class="btn" id="btnLoad">📂 Load build</button>
+      </div>
+      <h2>Score</h2>
+      <div style="font-size:12px;color:var(--muted);padding:2px;line-height:1.7;">
+        🏆 Challenge wins: <b id="stWins" style="color:var(--text)">0</b><br>
+        💥 Explosions: <b id="stBooms" style="color:var(--text)">0</b><br>
+        🧱 Objects spawned: <b id="stSpawned" style="color:var(--text)">0</b>
+      </div>
+    </aside>
+  </div>
+  <footer>
+    <span><b>Drag</b> to move · <b>Click</b> to spawn</span>
+    <span>Keys: <b>1–9,0</b> tools · <b>Space</b> pause · <b>R</b> reset · <b>G</b> gravity · <b>H</b> help</span>
+    <span style="margin-left:auto;">Gravity Yard — an original game. Custom physics, zero dependencies, works offline.</span>
+  </footer>
+</div>
+<script>
+"use strict";
+/* =====================================================================
+   GRAVITY YARD — an original physics sandbox.
+   Custom 2D rigid-body engine written from scratch (no libraries):
+   circles + oriented boxes, SAT collision, impulse + friction,
+   springs/ropes, pins, buoyancy, explosions, motors.
+   Everything in this one file; zero network requests at runtime.
+   ===================================================================== */
+
+/* ---------------- state ---------------- */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 800, GROUND = 712;      // world size, ground line
+let bodies = [], springs = [], pins = [], particles = [], floaters = [];
+let nextId = 1, score = 0, wins = 0, booms = 0, spawned = 0;
+let paused = false, muted = false, showFx = true, showGrid = true;
+let gravity = 980, wind = 0, timeScale = 1, globalBounce = 0.35;
+let tool = 'grab', material = 'wood', spawnScale = 1;
+let cam = { x: 0, y: 0, z: 1 };              // camera (pan/zoom)
+let mouse = { x: 0, y: 0, down: false, wx: 0, wy: 0 };
+let grab = null, ropeFirst = null, keys = {};
+let sceneId = 'showcase', challenge = null, challengeDone = false;
+let shake = 0, clouds = [], confetti = [];
+const MAXB = 260;
+
+const MATERIALS = {
+  wood:   { color: '#c98a3d', dark: '#8a5a1d', density: 1.0, rest: 0.25, fric: 0.55, label: 'Wood' },
+  metal:  { color: '#9fb2c8', dark: '#5d6f88', density: 2.6, rest: 0.15, fric: 0.35, label: 'Metal' },
+  rubber: { color: '#e14b6a', dark: '#8f2440', density: 0.8, rest: 0.85, fric: 0.9,  label: 'Rubber' },
+  ice:    { color: '#aee6ff', dark: '#5fa8cc', density: 0.9, rest: 0.3,  fric: 0.03, label: 'Ice' },
+  stone:  { color: '#8d8d9e', dark: '#55556a', density: 2.0, rest: 0.1,  fric: 0.7,  label: 'Stone' },
+};
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const TAU = Math.PI * 2;
+
+/* ---------------- audio (synthesized, no files) ---------------- */
+let AC = null;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } } return AC; }
+function beep(freq, dur, type, vol, slide) {
+  if (muted) return; const c = ac(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), c.currentTime + dur);
+  g.gain.setValueAtTime(vol || 0.12, c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+  o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + dur);
+}
+function thud(strength) { // collision noise
+  if (muted || strength < 0.12) return; const c = ac(); if (!c) return;
+  const len = Math.floor(c.sampleRate * 0.07), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 300 + strength * 900;
+  g.gain.value = Math.min(0.5, strength * 0.45);
+  s.connect(f).connect(g).connect(c.destination); s.start();
+}
+function boomSound() { beep(90, 0.7, 'sawtooth', 0.28, 28); beep(55, 0.9, 'triangle', 0.22, 24); }
+function winSound() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.35, 'triangle', 0.16), i * 110)); }
+
+/* ---------------- bodies ---------------- */
+function addBody(b) {
+  if (bodies.length >= MAXB) { toast('Too many objects — erase some first!'); return null; }
+  b.id = nextId++; b.vx = b.vx || 0; b.vy = b.vy || 0; b.angle = b.angle || 0; b.angVel = b.angVel || 0;
+  b.static = !!b.static; b.pinned = !!b.pinned; b.rest = b.rest ?? 0.3; b.fric = b.fric ?? 0.5;
+  b.dead = false; b.flash = 0; b.label = b.label || '';
+  if (b.type === 'circle') { b.mass = b.static ? 0 : (b.density || 1) * Math.PI * b.r * b.r / 900; b.inertia = 0.5 * b.mass * b.r * b.r; }
+  else { b.mass = b.static ? 0 : (b.density || 1) * b.w * b.h / 900; b.inertia = b.mass * (b.w * b.w + b.h * b.h) / 12; }
+  b.invMass = b.mass > 0 ? 1 / b.mass : 0; b.invInertia = b.inertia > 0 ? 1 / b.inertia : 0;
+  bodies.push(b); return b;
+}
+function makeCircle(x, y, r, mat, extra) {
+  const m = MATERIALS[mat || material];
+  return addBody(Object.assign({ type: 'circle', x, y, r, color: m.color, dark: m.dark,
+    density: m.density, rest: Math.max(m.rest, globalBounce * 0.6), fric: m.fric, mat: mat || material }, extra || {}));
+}
+function makeBox(x, y, w, h, mat, extra) {
+  const m = MATERIALS[mat || material];
+  return addBody(Object.assign({ type: 'box', x, y, w, h, color: m.color, dark: m.dark,
+    density: m.density, rest: Math.max(m.rest, globalBounce * 0.6), fric: m.fric, mat: mat || material }, extra || {}));
+}
+function corners(b) {
+  const c = Math.cos(b.angle), s = Math.sin(b.angle), hw = b.w / 2, hh = b.h / 2;
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(p => ({ x: b.x + p[0] * c - p[1] * s, y: b.y + p[0] * s + p[1] * c }));
+}
+function bodyAt(wx, wy) { // topmost body under a world point
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    const b = bodies[i]; if (b.static || b.dead) continue;
+    if (b.type === 'circle') { const dx = wx - b.x, dy = wy - b.y; if (dx * dx + dy * dy <= b.r * b.r) return b; }
+    else {
+      const c = Math.cos(-b.angle), s = Math.sin(-b.angle), dx = wx - b.x, dy = wy - b.y;
+      const lx = dx * c - dy * s, ly = dx * s + dy * c;
+      if (Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2) return b;
+    }
+  }
+  return null;
+}
+
+/* ---------------- collision resolution ---------------- */
+function applyImpulse(b1, b2, nx, ny, px, py, pen, rest) {
+  const r1x = px - b1.x, r1y = py - b1.y, r2x = px - b2.x, r2y = py - b2.y;
+  const v1x = b1.vx - b1.angVel * r1y, v1y = b1.vy + b1.angVel * r1x;
+  const v2x = b2.vx - b2.angVel * r2y, v2y = b2.vy + b2.angVel * r2x;
+  const rvx = v2x - v1x, rvy = v2y - v1y;
+  const vn = rvx * nx + rvy * ny;
+  const rn1 = r1x * ny - r1y * nx, rn2 = r2x * ny - r2y * nx;
+  const kn = b1.invMass + b2.invMass + rn1 * rn1 * b1.invInertia + rn2 * rn2 * b2.invInertia;
+  if (kn === 0) return;
+  let jn = -(vn + Math.max(0, rest * -vn * (vn < -40 ? 1 : 0))) / kn;
+  if (vn < 0) { // approaching: normal impulse (+restitution bounce)
+    jn = -(vn * (1 + rest)) / kn;
+    const ix = jn * nx, iy = jn * ny;
+    b1.vx -= ix * b1.invMass; b1.vy -= iy * b1.invMass; b1.angVel -= b1.invInertia * (r1x * iy - r1y * ix);
+    b2.vx += ix * b2.invMass; b2.vy += iy * b2.invMass; b2.angVel += b2.invInertia * (r2x * iy - r2y * ix);
+    // friction
+    const tx = -ny, ty = nx;
+    const vt = rvx * tx + rvy * ty;
+    const mu = Math.sqrt((b1.fric || 0.5) * (b2.fric || 0.5));
+    let jt = -vt / kn; jt = clamp(jt, -Math.abs(jn) * mu, Math.abs(jn) * mu);
+    const fx = jt * tx, fy = jt * ty;
+    b1.vx -= fx * b1.invMass; b1.vy -= fy * b1.invMass; b1.angVel -= b1.invInertia * (r1x * fy - r1y * fx);
+    b2.vx += fx * b2.invMass; b2.vy += fy * b2.invMass; b2.angVel += b2.invInertia * (r2x * fy - r2y * fx);
+    if (Math.abs(vn) > 120) thud(Math.min(1, Math.abs(vn) / 700));
+  }
+  // positional correction (split by inverse mass)
+  const corr = Math.max(0, pen - 0.5) * 0.8 / (b1.invMass + b2.invMass || 1);
+  b1.x -= nx * corr * b1.invMass; b1.y -= ny * corr * b1.invMass;
+  b2.x += nx * corr * b2.invMass; b2.y += ny * corr * b2.invMass;
+}
+function collideCircleCircle(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, rs = a.r + b.r, d2 = dx * dx + dy * dy;
+  if (d2 >= rs * rs || d2 === 0) return;
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+  applyImpulse(a, b, nx, ny, a.x + nx * a.r, a.y + ny * a.r, rs - d, Math.min(a.rest, b.rest));
+}
+function collideCircleBox(c, bx) {
+  const cos = Math.cos(-bx.angle), sin = Math.sin(-bx.angle);
+  const dx = c.x - bx.x, dy = c.y - bx.y;
+  const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+  const qx = clamp(lx, -bx.w / 2, bx.w / 2), qy = clamp(ly, -bx.h / 2, bx.h / 2);
+  let ddx = lx - qx, ddy = ly - qy; const d2 = ddx * ddx + ddy * ddy;
+  if (d2 >= c.r * c.r) return;
+  let nx, ny, pen, px, py;
+  const c2 = Math.cos(bx.angle), s2 = Math.sin(bx.angle);
+  if (d2 > 0.0001) { const d = Math.sqrt(d2); nx = ddx / d; ny = ddy / d; pen = c.r - d; px = bx.x + (qx + nx * 0) * c2 - (qy) * s2; py = bx.y + (qx) * s2 + (qy) * c2; }
+  else { // center inside box: push out along smallest axis
+    const ox = bx.w / 2 - Math.abs(lx), oy = bx.h / 2 - Math.abs(ly);
+    if (ox < oy) { nx = lx > 0 ? 1 : -1; ny = 0; pen = ox + c.r; } else { nx = 0; ny = ly > 0 ? 1 : -1; pen = oy + c.r; }
+    px = c.x; py = c.y;
+  }
+  const wnx = nx * c2 - ny * s2, wny = nx * s2 + ny * c2;
+  // contact point on circle edge toward box
+  applyImpulse(c, bx, wnx, wny, c.x - wnx * c.r * 0.5, c.y - wny * c.r * 0.5, pen, Math.min(c.rest, bx.rest));
+}
+function collideBoxBox(a, b) {
+  const axes = [];
+  [[a], [b]].forEach(([o]) => { const c = Math.cos(o.angle), s = Math.sin(o.angle); axes.push({ x: c, y: s }, { x: -s, y: c }); });
+  let minPen = Infinity, best = null;
+  const ca = corners(a), cb = corners(b);
+  for (const ax of axes) {
+    let mna = Infinity, mxa = -Infinity, mnb = Infinity, mxb = -Infinity;
+    for (const p of ca) { const v = p.x * ax.x + p.y * ax.y; mna = Math.min(mna, v); mxa = Math.max(mxa, v); }
+    for (const p of cb) { const v = p.x * ax.x + p.y * ax.y; mnb = Math.min(mnb, v); mxb = Math.max(mxb, v); }
+    const pen = Math.min(mxa, mxb) - Math.max(mna, mnb);
+    if (pen <= 0) return;
+    if (pen < minPen) { minPen = pen; best = ax; }
+  }
+  // normal must point from a to b
+  let nx = best.x, ny = best.y;
+  if ((b.x - a.x) * nx + (b.y - a.y) * ny < 0) { nx = -nx; ny = -ny; }
+  // contact: midpoint of deepest points
+  let px = (a.x + b.x) / 2, py = (a.y + b.y) / 2;
+  applyImpulse(a, b, nx, ny, px, py, minPen, Math.min(a.rest, b.rest));
+}
+function collidePair(a, b) {
+  if (a.static && b.static) return;
+  if (a.type === 'circle' && b.type === 'circle') collideCircleCircle(a, b);
+  else if (a.type === 'circle') collideCircleBox(a, b);
+  else if (b.type === 'circle') collideCircleBox(b, a);
+  else collideBoxBox(a, b);
+}
+
+/* ---------------- constraints: ropes, pins, grab ---------------- */
+function solveSprings() {
+  for (const s of springs) {
+    const a = bodies.find(b => b.id === s.a), b = bodies.find(b => b.id === s.b);
+    if (!a || !b || a.dead || b.dead) { s.dead = true; continue; }
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001;
+    const diff = (d - s.len) / d;
+    const k = s.stiff * 0.5;
+    const wsum = a.invMass + b.invMass || 1;
+    a.x += dx * diff * k * (a.invMass / wsum); a.y += dy * diff * k * (a.invMass / wsum);
+    b.x -= dx * diff * k * (b.invMass / wsum); b.y -= dy * diff * k * (b.invMass / wsum);
+    if (d > s.len * 2.2) { s.dead = true; burst(a.x, a.y, 6, '#ffb020'); } // rope snaps
+  }
+  springs = springs.filter(s => !s.dead);
+}
+function solvePins() {
+  for (const p of pins) {
+    const b = bodies.find(x => x.id === p.id); if (!b || b.dead) continue;
+    b.x = p.x; b.y = p.y; b.vx = 0; b.vy = 0; b.angVel = 0; // nailed in place
+  }
+}
+
+/* ---------------- particles / fx ---------------- */
+function burst(x, y, n, color) {
+  if (!showFx) return;
+  for (let i = 0; i < n; i++) particles.push({ x, y, vx: rand(-260, 260), vy: rand(-320, 60), life: rand(0.4, 1), max: 1, size: rand(2, 6), color: color || '#ffb020', grav: 500 });
+}
+function explode(x, y, power) {
+  power = power || 1; booms++; shake = Math.max(shake, 14 * power);
+  boomSound(); burst(x, y, Math.floor(46 * power), '#ff9a2e'); burst(x, y, 26, '#ff5d5d'); burst(x, y, 18, '#888');
+  for (const b of bodies) {
+    if (b.static || b.dead) continue;
+    const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1;
+    const R = 340 * power;
+    if (d < R) {
+      const f = (1 - d / R) * 1500 * power;
+      b.vx += dx / d * f / Math.max(1, b.mass); b.vy += dy / d * f / Math.max(1, b.mass) - 260 * power;
+      b.angVel += rand(-6, 6);
+    }
+  }
+  updateStats();
+}
+function confettiBlast() {
+  const cols = ['#ffb020', '#3ec6ff', '#3ddc84', '#e14b6a', '#b388ff'];
+  for (let i = 0; i < 130; i++) confetti.push({ x: rand(0, W), y: rand(-40, 120), vx: rand(-40, 40), vy: rand(60, 190), size: rand(4, 9), color: cols[i % cols.length], rot: rand(0, TAU), vr: rand(-4, 4), life: 4 });
+}
+
+/* ---------------- physics step ---------------- */
+function step(dt) {
+  for (const b of bodies) {
+    if (b.static || b.dead) continue;
+    // balloon buoyancy + drag
+    if (b.balloon) { b.vy -= 620 * dt; b.vx *= (1 - 0.4 * dt); b.vy *= (1 - 0.4 * dt); }
+    else { b.vy += gravity * dt; b.vx += wind * dt * 0.25; b.vx *= (1 - 0.06 * dt); b.vy *= (1 - 0.01 * dt); }
+    if (b.motor) { // driven wheels
+      const dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+      if (dir) b.angVel += dir * 22 * dt * (b.motorDir || 1);
+      b.angVel = clamp(b.angVel, -22, 22);
+    }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.angle += b.angVel * dt;
+    b.angVel *= (1 - 0.25 * dt); b.vx = clamp(b.vx, -2400, 2400); b.vy = clamp(b.vy, -2400, 2400);
+    if (b.flash > 0) b.flash -= dt;
+    // world bounds: floor, walls, ceiling
+    const r = b.type === 'circle' ? b.r : Math.max(b.w, b.h) / 2;
+    if (b.y > GROUND - (b.type === 'circle' ? b.r : 8) && b.vy > 0 && b.type === 'circle') { /* floor handled below */ }
+    if (b.type === 'circle') {
+      if (b.y + b.r > GROUND) { b.y = GROUND - b.r; if (Math.abs(b.vy) > 90) thud(Math.min(1, Math.abs(b.vy) / 800)); b.vy = -b.vy * b.rest; b.vx *= (1 - b.fric * 0.12); if (Math.abs(b.vy) < 24) b.vy = 0; }
+      if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx) * b.rest; }
+      if (b.x + b.r > W) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * b.rest; }
+      if (b.y - b.r < 0) { b.y = b.r; b.vy = Math.abs(b.vy) * b.rest; }
+    } else {
+      // boxes: approximate floor with corner check
+      const cs = corners(b); let deepest = -Infinity;
+      for (const p of cs) deepest = Math.max(deepest, p.y);
+      if (deepest > GROUND) {
+        const push = deepest - GROUND; b.y -= push;
+        if (b.vy > 60) thud(Math.min(1, b.vy / 900));
+        if (b.vy > 0) { b.vy = -b.vy * b.rest * 0.5; if (Math.abs(b.vy) < 26) b.vy = 0; }
+        b.vx *= (1 - b.fric * 0.10); b.angVel *= 0.94;
+      }
+      if (b.x < 30) { b.x = 30; b.vx = Math.abs(b.vx) * 0.2; }
+      if (b.x > W - 30) { b.x = W - 30; b.vx = -Math.abs(b.vx) * 0.2; }
+      if (b.y < 20) { b.y = 20; b.vy = Math.abs(b.vy) * 0.2; }
+    }
+    if (b.balloon && b.y < 60) { b.y = 60; b.vy = Math.abs(b.vy) * 0.3; }
+  }
+  // mouse grab spring
+  if (grab && grab.body && !grab.body.dead) {
+    const b = grab.body;
+    const tx = mouse.wx + grab.ox, ty = mouse.wy + grab.oy;
+    const k = 0.22, damp = 0.86;
+    b.vx = (b.vx + (tx - b.x) * k * 60 * dt) * damp + (tx - b.x) * 2.2 * dt * 60 * 0.12;
+    b.vy = (b.vy + (ty - b.y) * k * 60 * dt) * damp + (ty - b.y) * 2.2 * dt * 60 * 0.12;
+    b.vx = clamp(b.vx, -1800, 1800); b.vy = clamp(b.vy, -1800, 1800);
+    if (keys.Shift) b.angVel += ((mouse.wx - b.x) * 0.0004) * (keys.Shift ? 1 : 0);
+  }
+  // collisions (2 passes)
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j];
+      if (a.dead || b.dead) continue;
+      // cheap broadphase
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const ra = a.type === 'circle' ? a.r : Math.max(a.w, a.h) * 0.72;
+      const rb = b.type === 'circle' ? b.r : Math.max(b.w, b.h) * 0.72;
+      if (dx * dx + dy * dy > (ra + rb) * (ra + rb)) continue;
+      collidePair(a, b);
+    }
+  solveSprings(); solvePins();
+  bodies = bodies.filter(b => !b.dead);
+  // particles
+  for (const p of particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; }
+  particles = particles.filter(p => p.life > 0);
+  for (const c of confetti) { c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; }
+  confetti = confetti.filter(c => c.life > 0);
+  if (shake > 0) shake = Math.max(0, shake - dt * 30);
+  checkChallenge();
+}
+
+/* ---------------- scenes / presets ---------------- */
+function clearWorld(keepStatic) {
+  bodies = keepStatic ? bodies.filter(b => b.static) : [];
+  springs = []; pins = []; particles = []; confetti = []; grab = null; ropeFirst = null;
+  challengeDone = false;
+}
+function ground() { addBody({ type: 'box', x: W / 2, y: GROUND + 44, w: W + 200, h: 88, static: true, color: '#5c7a45', dark: '#3c5426', rest: 0.2, fric: 0.8, label: 'ground' }); }
+function platform(x, y, w) { return addBody({ type: 'box', x, y, w, h: 18, static: true, color: '#7a6a55', dark: '#54432f', rest: 0.2, fric: 0.7 }); }
+function star(x, y) { return makeCircle(x, y, 22, 'rubber', { color: '#ffd94a', dark: '#c79a12', label: 'star', star: true, rest: 0.4 }); }
+function dominoRow(x, y, n, gap) { for (let i = 0; i < n; i++) makeBox(x + i * gap, y, 14, 64, 'wood'); }
+function buildCar(x, y) {
+  const ch = makeBox(x, y - 26, 150, 34, 'metal', { color: '#3ec6ff', dark: '#1a6f9e', label: 'car' });
+  const w1 = makeCircle(x - 48, y, 26, 'rubber', { motor: true, motorDir: 1, color: '#22242e', dark: '#000', label: 'wheel' });
+  const w2 = makeCircle(x + 48, y, 26, 'rubber', { motor: true, motorDir: 1, color: '#22242e', dark: '#000', label: 'wheel' });
+  springs.push({ a: ch.id, b: w1.id, len: 56, stiff: 0.9 }); springs.push({ a: ch.id, b: w2.id, len: 56, stiff: 0.9 });
+  return ch;
+}
+const SCENES = {
+  showcase: { name: '🎪 Showcase Playground', desc: 'Tower, dominoes, wrecking-ball pendulum & a drivable car — everything at once.', build() {
+    ground();
+    // block tower
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 4 - Math.min(r, 2); i++)
+      makeBox(300 + i * 62 - (r % 2) * 18, GROUND - 22 - r * 46, 56, 42, r % 2 ? 'wood' : 'stone');
+    makeBox(300, GROUND - 22 - 6 * 46, 56, 42, 'rubber');
+    dominoRow(560, GROUND - 32, 9, 34);
+    makeBox(560 + 9 * 34 + 40, GROUND - 40, 90, 80, 'stone');
+    // wrecking-ball pendulum
+    const anchor = addBody({ type: 'circle', x: 980, y: 120, r: 8, static: true, color: '#666', dark: '#444' });
+    const ball = makeCircle(880, 300, 34, 'metal', { label: 'wrecker' });
+    springs.push({ a: anchor.id, b: ball.id, len: 230, stiff: 1 });
+    buildCar(1080, GROUND - 26);
+    makeCircle(120, 180, 26, 'rubber', { balloon: true, color: '#e14b6a', dark: '#8f2440', label: 'balloon' });
+    makeCircle(170, 120, 22, 'rubber', { balloon: true, color: '#3ec6ff', dark: '#1a6f9e', label: 'balloon' });
+    setBanner('Welcome to Gravity Yard!', 'Drag the wrecking ball — or the car. Arrow keys drive. Knock the tower down!');
+  }},
+  dominoes: { name: '🁢 Domino Dash', desc: 'Challenge: knock every domino down. Fling a ball or blast them!', challenge: 'dominoes', build() {
+    ground(); dominoRow(180, GROUND - 32, 22, 36);
+    makeBox(1050, GROUND - 40, 80, 80, 'stone'); star(1050, GROUND - 110);
+    makeCircle(90, GROUND - 30, 30, 'rubber');
+    challenge = { type: 'dominoes' };
+    setBanner('Challenge: Domino Dash', 'Knock ALL 22 dominoes down — drag the rubber ball and fling it, or use Blast (0).');
+  }},
+  bridge: { name: '🌉 Bridge Builder', desc: 'Challenge: span the gap so the ball rolls into the goal zone.', challenge: 'bridge', build() {
+    ground();
+    // gap: remove middle ground visually via two ground slabs + a pit marker
+    bodies = bodies.filter(b => b.label !== 'ground');
+    addBody({ type: 'box', x: 260, y: GROUND + 44, w: 560, h: 88, static: true, color: '#5c7a45', dark: '#3c5426', rest: 0.2, fric: 0.8, label: 'ground' });
+    addBody({ type: 'box', x: 1020, y: GROUND + 44, w: 560, h: 88, static: true, color: '#5c7a45', dark: '#3c5426', rest: 0.2, fric: 0.8, label: 'ground' });
+    platform(1020, 420, 200);
+    const ball = makeCircle(120, GROUND - 26, 24, 'rubber', { label: 'hero', color: '#ffd94a', dark: '#c79a12' });
+    for (let i = 0; i < 8; i++) makeBox(320, 300 + i * 8, 150, 16, 'wood'); // planks to build with (stacked at left)
+    setBanner('Challenge: Bridge Builder', 'Build a bridge across the gap with planks (drag them!) so the golden ball rolls to the green goal on the right.');
+    challenge = { type: 'bridge', goal: { x0: 940, x1: 1120, y0: GROUND - 130, y1: GROUND }, ballId: ball.id };
+  }},
+  tower: { name: '🧱 Tower High', desc: 'Challenge: stack blocks so the top passes the glowing line.', challenge: 'tower', build() {
+    ground();
+    for (let i = 0; i < 14; i++) makeBox(150 + (i % 2) * 90, 260 + Math.floor(i / 2) * 0, 58, 40, i % 3 ? 'wood' : 'stone');
+    // spread the supply pile properly
+    bodies.filter(b => !b.static).forEach((b, i) => { b.x = 130 + (i % 4) * 70; b.y = GROUND - 20 - Math.floor(i / 4) * 44; b.vx = 0; b.vy = 0; });
+    setBanner('Challenge: Tower High', 'Stack blocks above the glowing line (y = 300). The tower must hold for 3 seconds!');
+    challenge = { type: 'tower', lineY: 300, holdT: 0 };
+  }},
+  star: { name: '⭐ Star Smash', desc: 'Challenge: blast the golden star off its pedestal.', challenge: 'star', build() {
+    ground();
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) makeBox(640 + i * 62 - 62, GROUND - 22 - r * 46, 56, 42, 'stone');
+    const s = star(640, GROUND - 22 - 4 * 46 - 30);
+    for (let i = 0; i < 4; i++) makeCircle(140 + i * 70, GROUND - 26, 26, 'metal', { label: 'ammo' });
+    setBanner('Challenge: Star Smash', 'Knock the golden star off its pedestal — fling cannonballs or Blast it (0).');
+    challenge = { type: 'star', starId: s.id, startX: 640, startY: GROUND - 22 - 4 * 46 - 30 };
+  }},
+  pendulum: { name: '🌀 Chaos Pendulum', desc: 'Wrecking balls, ropes and a pyramid — pure destruction sandbox.', build() {
+    ground();
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 5 - r; i++) makeBox(620 + i * 60 - (4 - r) * 30, GROUND - 22 - r * 46, 54, 42, r % 2 ? 'wood' : 'stone');
+    const a1 = addBody({ type: 'circle', x: 300, y: 110, r: 8, static: true, color: '#666', dark: '#444' });
+    const b1 = makeCircle(200, 320, 36, 'metal', { label: 'wrecker' });
+    springs.push({ a: a1.id, b: b1.id, len: 250, stiff: 1 });
+    const a2 = addBody({ type: 'circle', x: 980, y: 110, r: 8, static: true, color: '#666', dark: '#444' });
+    const b2 = makeCircle(1080, 320, 30, 'metal', { label: 'wrecker' });
+    springs.push({ a: a2.id, b: b2.id, len: 250, stiff: 1 });
+    buildCar(150, GROUND - 26);
+    setBanner('Chaos Pendulum', 'Two wrecking balls, one pyramid. You know what to do.');
+  }},
+  car: { name: '🏎️ Ramp Racer', desc: 'Drive the car (← →) over ramps and jumps. No challenge — just drive!', build() {
+    ground();
+    platform(300, 560, 320); platform(760, 430, 300); platform(1120, 560, 240);
+    makeBox(760, 400, 60, 40, 'wood'); makeBox(1120, 530, 60, 40, 'wood');
+    buildCar(140, GROUND - 26);
+    makeCircle(500, 200, 24, 'rubber', { balloon: true, color: '#3ddc84', dark: '#1d7a44', label: 'balloon' });
+    setBanner('Ramp Racer', 'Drive with ← → arrow keys. Jump with ↑. Try to land on every platform!');
+  }},
+  empty: { name: '⬜ Empty Yard', desc: 'A blank canvas. Build whatever you want from the toolbar.', build() {
+    ground();
+    setBanner('Empty Yard', 'Blank canvas — spawn anything from the toolbar and build your own machine.');
+  }},
+};
+function loadScene(id) {
+  sceneId = id; clearWorld(false); challenge = null;
+  SCENES[id].build(); updateSceneUI(); updateStats();
+  document.querySelectorAll('.scene').forEach(el => el.classList.toggle('active', el.dataset.scene === id));
+}
+function setBanner(title, text, win) {
+  const b = document.getElementById('banner');
+  document.getElementById('bannerTitle').textContent = title;
+  document.getElementById('bannerText').textContent = text;
+  b.classList.toggle('win', !!win);
+}
+let toastT = null;
+function toast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 2200);
+}
+
+/* ---------------- challenges ---------------- */
+function challengeWin(title, text) {
+  if (challengeDone) return; challengeDone = true; wins++; score += 100;
+  winSound(); confettiBlast(); setBanner('🏆 ' + title, text, true); updateStats();
+}
+function checkChallenge() {
+  if (!challenge || challengeDone) return;
+  if (challenge.type === 'dominoes') {
+    const doms = bodies.filter(b => !b.static && b.w === 14 && b.h === 64);
+    const fallen = doms.filter(b => Math.abs(Math.sin(b.angle)) > 0.45 || b.y > GROUND - 10).length;
+    if (doms.length >= 20 && fallen >= doms.length - 1) challengeWin('Domino Dash complete!', 'Every domino is down. +100 points — try the next challenge!');
+  } else if (challenge.type === 'bridge') {
+    const ball = bodies.find(b => b.id === challenge.ballId);
+    if (ball && ball.x > challenge.goal.x0 && ball.x < challenge.goal.x1 && ball.y > challenge.goal.y0)
+      challengeWin('Bridge crossed!', 'The golden ball rolled into the goal. +100 points — your bridge held!');
+  } else if (challenge.type === 'tower') {
+    const tops = bodies.filter(b => !b.static && b.y < challenge.lineY && Math.abs(b.vx) < 12 && Math.abs(b.vy) < 12);
+    if (tops.length > 0) { challenge.holdT += 1 / 60; if (challenge.holdT > 3) challengeWin('Tower High complete!', 'Your tower stands above the line. +100 points!'); }
+    else challenge.holdT = 0;
+  } else if (challenge.type === 'star') {
+    const s = bodies.find(b => b.id === challenge.starId);
+    if (s && Math.hypot(s.x - challenge.startX, s.y - challenge.startY) > 130)
+      challengeWin('Star smashed!', 'The star is off its pedestal. +100 points!');
+  }
+}
+
+/* ---------------- spawning & tools ---------------- */
+function spawnAt(wx, wy) {
+  const s = spawnScale;
+  let b = null;
+  if (tool === 'ball') b = makeCircle(wx, wy, 26 * s, material);
+  else if (tool === 'box') b = makeBox(wx, wy, 56 * s, 56 * s, material);
+  else if (tool === 'plank') b = makeBox(wx, wy, 150 * s, 16, material);
+  else if (tool === 'wheel') b = makeCircle(wx, wy, 28 * s, 'rubber', { motor: true, motorDir: 1, color: '#22242e', dark: '#000', label: 'wheel' });
+  else if (tool === 'balloon') b = makeCircle(wx, wy, 24 * s, 'rubber', { balloon: true, color: '#e14b6a', dark: '#8f2440', label: 'balloon' });
+  else if (tool === 'bomb') { explode(wx, wy, 1); return; }
+  if (b) { spawned++; b.flash = 0.25; beep(660, 0.08, 'triangle', 0.08, 880); updateStats(); }
+}
+function eraseAt(wx, wy) {
+  const b = bodyAt(wx, wy);
+  if (b) { burst(b.x, b.y, 10, '#9aa7c4'); b.dead = true; pins = pins.filter(p => p.id !== b.id); springs = springs.filter(s => s.a !== b.id && s.b !== b.id); }
+}
+function screenToWorld(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (cx - r.left) / cam.z + cam.x, y: (cy - r.top) / cam.z + cam.y };
+}
+function canvasPos() { // fit world into canvas element size
+  const r = canvas.getBoundingClientRect();
+  canvas.width = Math.max(640, Math.floor(r.width)); canvas.height = Math.max(480, Math.floor(r.height));
+  cam.z = Math.min(canvas.width / W, canvas.height / H);
+  cam.x = (W - canvas.width / cam.z) / 2; cam.y = (H - canvas.height / cam.z) / 2;
+}
+canvas.addEventListener('mousedown', e => {
+  ac(); mouse.down = true;
+  const p = screenToWorld(e.clientX, e.clientY); mouse.wx = p.x; mouse.wy = p.y;
+  if (tool === 'grab') {
+    const b = bodyAt(p.x, p.y);
+    if (b) { grab = { body: b, ox: b.x - p.x, oy: b.y - p.y }; b.angVel *= 0.4; }
+  } else if (tool === 'erase') eraseAt(p.x, p.y);
+  else if (tool === 'blast') explode(p.x, p.y, 1);
+  else if (tool === 'pin') {
+    const b = bodyAt(p.x, p.y);
+    if (b) {
+      const i = pins.findIndex(pp => pp.id === b.id);
+      if (i >= 0) { pins.splice(i, 1); toast('Unpinned!'); }
+      else { pins.push({ id: b.id, x: b.x, y: b.y }); b.vx = 0; b.vy = 0; toast('Pinned in place — click again to free it.'); }
+    }
+  } else if (tool === 'rope') {
+    const b = bodyAt(p.x, p.y);
+    if (b) {
+      if (!ropeFirst) { ropeFirst = b; b.flash = 0.5; toast('Rope: now click a second object.'); }
+      else if (ropeFirst.id !== b.id) {
+        springs.push({ a: ropeFirst.id, b: b.id, len: Math.hypot(b.x - ropeFirst.x, b.y - ropeFirst.y), stiff: 0.85 });
+        toast('Tied with a rope!'); ropeFirst = null;
+      }
+    }
+  } else spawnAt(p.x, p.y);
+});
+canvas.addEventListener('mousemove', e => {
+  const p = screenToWorld(e.clientX, e.clientY); mouse.x = e.clientX; mouse.y = e.clientY; mouse.wx = p.x; mouse.wy = p.y;
+  if (mouse.down && tool === 'erase') eraseAt(p.x, p.y);
+});
+window.addEventListener('mouseup', () => { mouse.down = false; grab = null; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.z = clamp(cam.z * (e.deltaY < 0 ? 1.08 : 0.92), 0.45, 2.2); }, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------------- rendering ---------------- */
+function drawBody(b) {
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle);
+  ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+  if (b.type === 'circle') {
+    if (b.balloon) { // balloon + string
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.beginPath(); ctx.moveTo(0, b.r * 0.8); ctx.quadraticCurveTo(6, b.r + 26, -4, b.r + 52); ctx.strokeStyle = '#5a4632'; ctx.lineWidth = 1.5; ctx.stroke();
+      const g = ctx.createRadialGradient(-b.r * 0.35, -b.r * 0.4, 2, 0, 0, b.r);
+      g.addColorStop(0, '#ff8fa8'); g.addColorStop(1, b.color); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(0, 0, b.r * 0.92, b.r, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = b.dark; ctx.lineWidth = 2; ctx.stroke();
+    } else {
+      const g = ctx.createRadialGradient(-b.r * 0.35, -b.r * 0.4, 2, 0, 0, b.r);
+      g.addColorStop(0, '#ffffff55'); g.addColorStop(0.25, b.color); g.addColorStop(1, b.dark);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = b.dark; ctx.lineWidth = 2; ctx.stroke();
+      if (b.star) { ctx.fillStyle = '#fff'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', 0, 1); }
+      else if (b.motor || b.label === 'wheel') { // hub + spokes
+        ctx.fillStyle = '#cfd6e4'; ctx.beginPath(); ctx.arc(0, 0, b.r * 0.3, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 3;
+        for (let i = 0; i < 3; i++) { const a = i * TAU / 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * b.r * 0.85, Math.sin(a) * b.r * 0.85); ctx.stroke(); }
+      } else { ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(b.r * 0.8, 0); ctx.stroke(); }
+    }
+  } else {
+    ctx.fillStyle = b.color; ctx.strokeStyle = b.dark; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 4); ctx.fill(); ctx.stroke();
+    if (b.mat === 'wood' || (!b.mat && b.color === '#c98a3d')) { ctx.strokeStyle = '#00000033'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-b.w / 2 + 4, 0); ctx.lineTo(b.w / 2 - 4, 0); ctx.stroke(); }
+    if (b.mat === 'metal') { ctx.fillStyle = '#ffffff66'; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(o => { ctx.beginPath(); ctx.arc(o[0] * (b.w / 2 - 7), o[1] * (b.h / 2 - 7), 2.5, 0, TAU); ctx.fill(); }); }
+    if (b.label === 'ground') { ctx.fillStyle = '#3ddc84'; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, 7); }
+  }
+  ctx.restore();
+  if (b.flash > 0) { ctx.save(); ctx.globalAlpha = b.flash * 2; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x, b.y, (b.type === 'circle' ? b.r : 30), 0, TAU); ctx.fill(); ctx.restore(); }
+  if (pins.some(p => p.id === b.id)) { ctx.save(); ctx.fillStyle = '#ffb020'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('📌', b.x, b.y - (b.type === 'circle' ? b.r : b.h / 2) - 8); ctx.restore(); }
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const sx = shake ? rand(-shake, shake) * 0.4 : 0, sy = shake ? rand(-shake, shake) * 0.4 : 0;
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  sky.addColorStop(0, '#7ec3ee'); sky.addColorStop(0.62, '#a8d8f5'); sky.addColorStop(1, '#d9f0e2');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save(); ctx.translate(sx, sy); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  // sun + clouds + hills
+  ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(1120, 90, 42, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff8d6'; ctx.beginPath(); ctx.arc(1120, 90, 30, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffffcc';
+  for (const c of clouds) { ctx.beginPath(); ctx.ellipse(c.x, c.y, 60, 20, 0, 0, TAU); ctx.ellipse(c.x + 40, c.y + 6, 44, 16, 0, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#8fbf7f'; ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.quadraticCurveTo(300, GROUND - 90, 640, GROUND); ctx.quadraticCurveTo(980, GROUND - 70, 1280, GROUND); ctx.lineTo(1280, H); ctx.lineTo(0, H); ctx.fill();
+  if (showGrid) {
+    ctx.strokeStyle = '#ffffff2e'; ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GROUND); ctx.stroke(); }
+    for (let y = 0; y <= GROUND; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  }
+  // challenge guides
+  if (challenge && challenge.type === 'bridge') {
+    ctx.fillStyle = '#3ddc8455'; ctx.fillRect(challenge.goal.x0, challenge.goal.y0, challenge.goal.x1 - challenge.goal.x0, challenge.goal.y1 - challenge.goal.y0);
+    ctx.strokeStyle = '#3ddc84'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.strokeRect(challenge.goal.x0, challenge.goal.y0, challenge.goal.x1 - challenge.goal.x0, challenge.goal.y1 - challenge.goal.y0); ctx.setLineDash([]);
+    ctx.fillStyle = '#1d7a44'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🎯 GOAL', (challenge.goal.x0 + challenge.goal.x1) / 2, challenge.goal.y0 - 12);
+    ctx.fillStyle = '#ff5d5d88'; ctx.fillRect(540, GROUND, 200, 90); ctx.fillStyle = '#a11'; ctx.font = 'bold 16px sans-serif'; ctx.fillText('☠ THE PIT', 640, GROUND + 46);
+  }
+  if (challenge && challenge.type === 'tower') {
+    ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
+    ctx.beginPath(); ctx.moveTo(0, challenge.lineY); ctx.lineTo(W, challenge.lineY); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#7a5200'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('⬆ STACK ABOVE THIS LINE', 16, challenge.lineY - 10);
+  }
+  // ropes
+  for (const s of springs) {
+    const a = bodies.find(b => b.id === s.a), b = bodies.find(b => b.id === s.b);
+    if (!a || !b) continue;
+    ctx.strokeStyle = '#5a4632'; ctx.lineWidth = s.stiff >= 1 ? 4 : 2.5;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  // bodies
+  for (const b of bodies) if (!b.dead) drawBody(b);
+  // particles & confetti
+  for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  for (const c of confetti) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.fillStyle = c.color; ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2); ctx.restore(); }
+  // grab line + spawn ghost
+  if (grab && grab.body) { ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(grab.body.x, grab.body.y); ctx.lineTo(mouse.wx, mouse.wy); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
+
+/* ---------------- UI ---------------- */
+const TOOLS = [
+  { id: 'grab', ic: '✋', name: 'Grab / fling', key: 'V' }, { id: 'ball', ic: '🔴', name: 'Spawn ball', key: '1' },
+  { id: 'box', ic: '🟧', name: 'Spawn box', key: '2' }, { id: 'plank', ic: '📏', name: 'Spawn plank', key: '3' },
+  { id: 'wheel', ic: '🛞', name: 'Spawn wheel', key: '4' }, { id: 'balloon', ic: '🎈', name: 'Spawn balloon', key: '5' },
+  { id: 'bomb', ic: '💣', name: 'Drop bomb', key: '6' }, { id: 'erase', ic: '🧽', name: 'Eraser', key: '7' },
+  { id: 'pin', ic: '📌', name: 'Pin / unpin', key: '8' }, { id: 'rope', ic: '🪢', name: 'Rope tool', key: '9' },
+  { id: 'blast', ic: '💥', name: 'Blast!', key: '0' },
+];
+function buildToolUI() {
+  const el = document.getElementById('toolList');
+  el.innerHTML = TOOLS.map(t => `<button class="tool${t.id === tool ? ' active' : ''}" data-tool="${t.id}"><span class="ic">${t.ic}</span>${t.name}<kbd>${t.key}</kbd></button>`).join('');
+  el.querySelectorAll('.tool').forEach(b => b.onclick = () => { setTool(b.dataset.tool); });
+  const ml = document.getElementById('matList');
+  ml.innerHTML = Object.entries(MATERIALS).map(([k, m]) => `<button class="mat${k === material ? ' active' : ''}" data-mat="${k}"><i style="background:${m.color}"></i>${m.label}</button>`).join('');
+  ml.querySelectorAll('.mat').forEach(b => b.onclick = () => { material = b.dataset.mat; buildToolUI(); });
+}
+function setTool(t) { tool = t; ropeFirst = null; buildToolUI(); }
+function updateSceneUI() {
+  const el = document.getElementById('sceneList');
+  el.innerHTML = Object.entries(SCENES).map(([k, s]) => `<button class="scene${k === sceneId ? ' active' : ''}" data-scene="${k}">${s.name}<small>${s.desc}</small></button>`).join('');
+  el.querySelectorAll('.scene').forEach(b => b.onclick = () => loadScene(b.dataset.scene));
+}
+function updateStats() {
+  document.getElementById('stBodies').textContent = bodies.filter(b => !b.static && !b.dead).length;
+  document.getElementById('stScore').textContent = score;
+  document.getElementById('stWins').textContent = wins;
+  document.getElementById('stBooms').textContent = booms;
+  document.getElementById('stSpawned').textContent = spawned;
+  document.getElementById('stState').textContent = paused ? '⏸ Paused' : '▶ Running';
+  document.getElementById('btnPause').textContent = paused ? '▶ Resume' : '⏸ Pause';
+}
+function setPaused(p) { paused = p; updateStats(); }
+function bind(id, fn) { document.getElementById(id).addEventListener('click', fn); }
+bind('btnPause', () => setPaused(!paused));
+bind('btnReset', () => { loadScene(sceneId); toast('Scene reset.'); });
+bind('btnClear', () => { bodies = bodies.filter(b => b.static); springs = []; pins = []; updateStats(); toast('Loose objects cleared.'); });
+bind('btnHelp', () => document.getElementById('help').style.display = 'flex');
+bind('btnCloseHelp', () => document.getElementById('help').style.display = 'none');
+bind('btnSave', () => {
+  try {
+    const data = { scene: sceneId, score, bodies: bodies.filter(b => !b.static).map(b => ({ ...b, vx: 0, vy: 0, angVel: 0 })) };
+    localStorage.setItem('gravity-yard-save', JSON.stringify(data)); toast('Build saved! (S key also saves)');
+  } catch (e) { toast('Could not save in this browser.'); }
+});
+bind('btnLoad', () => {
+  try {
+    const raw = localStorage.getItem('gravity-yard-save'); if (!raw) { toast('No saved build yet.'); return; }
+    const data = JSON.parse(raw); loadScene(data.scene || 'empty');
+    for (const sb of data.bodies) { const b = addBody(sb); if (b) b.flash = 0.3; }
+    score = data.score || 0; updateStats(); toast('Build loaded!');
+  } catch (e) { toast('Saved build could not be loaded.'); }
+});
+function bindSlider(id, out, fn, fmt) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => { const v = +el.value; document.getElementById(out).textContent = fmt(v); fn(v); });
+}
+bindSlider('gravity', 'gravOut', v => gravity = v, v => v + ' px/s²');
+bindSlider('wind', 'windOut', v => wind = v, v => (v > 0 ? '+' : '') + v);
+bindSlider('slowmo', 'slowOut', v => timeScale = v / 100, v => (v / 100).toFixed(2).replace(/0$/, '') + '×');
+bindSlider('bounce', 'bounceOut', v => globalBounce = v / 100, v => (v / 100).toFixed(2));
+document.getElementById('spawnSize').addEventListener('input', e => { spawnScale = +e.target.value / 100; document.getElementById('sizeOut').textContent = e.target.value + '%'; });
+document.getElementById('snd').addEventListener('change', e => muted = !e.target.checked);
+document.getElementById('fx').addEventListener('change', e => showFx = e.target.checked);
+document.getElementById('grid').addEventListener('change', e => showGrid = e.target.checked);
+
+window.addEventListener('keydown', e => {
+  keys[e.key] = true; keys.Shift = e.shiftKey;
+  if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
+  else if (e.key === 'r' || e.key === 'R') loadScene(sceneId);
+  else if (e.key === 'c' || e.key === 'C') document.getElementById('btnClear').click();
+  else if (e.key === 'h' || e.key === 'H') document.getElementById('help').style.display = 'flex';
+  else if (e.key === 'm' || e.key === 'M') { muted = !muted; document.getElementById('snd').checked = !muted; }
+  else if (e.key === 'g' || e.key === 'G') {
+    const presets = [980, 380, 0, -980]; const i = presets.findIndex(v => v === gravity);
+    gravity = presets[(i + 1) % presets.length]; document.getElementById('gravity').value = gravity;
+    document.getElementById('gravOut').textContent = gravity + ' px/s²';
+    toast(['Earth gravity', 'Moon gravity', 'Zero-G!', 'Upside-down gravity!'][(i + 1) % 4]);
+  }
+  else if (e.key === 's' || e.key === 'S') document.getElementById('btnSave').click();
+  else if (e.key === 'l' || e.key === 'L') document.getElementById('btnLoad').click();
+  else if (e.key === 'Escape') document.getElementById('help').style.display = 'none';
+  const tk = TOOLS.find(t => t.key.toLowerCase() === e.key.toLowerCase());
+  if (tk) setTool(tk.id);
+  if (e.key === 'ArrowUp' && bodies.some(b => b.motor)) { for (const b of bodies) if (b.motor) b.vy -= 260; }
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; keys.Shift = e.shiftKey; });
+
+/* ---------------- main loop ---------------- */
+let last = performance.now(), fps = 60, frames = 0, fpsT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt0 = Math.min(0.05, (now - last) / 1000); last = now;
+  frames++; fpsT += dt0; if (fpsT >= 0.5) { fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; document.getElementById('stFps').textContent = fps; }
+  for (const c of clouds) { c.x += c.vx * dt0; if (c.x > W + 120) c.x = -120; }
+  if (!paused) {
+    const dt = dt0 * timeScale, sub = 2, h = dt / sub;
+    for (let i = 0; i < sub; i++) step(h);
+  }
+  draw();
+}
+
+/* ---------------- init ---------------- */
+for (let i = 0; i < 6; i++) clouds.push({ x: rand(0, W), y: rand(40, 200), vx: rand(6, 18) });
+buildToolUI(); updateSceneUI(); canvasPos();
+window.addEventListener('resize', canvasPos);
+// URL params: ?scene=dominoes etc. (?shot=blast triggers a demo blast for screenshots)
+const params = new URLSearchParams(location.search);
+const startScene = params.get('scene');
+if (startScene && SCENES[startScene]) loadScene(startScene); else loadScene('showcase');
+if (params.get('shot') === 'blast') setTimeout(() => explode(640, 520, 1.2), 900);
+if (params.get('shot') === 'fling') setTimeout(() => { const b = bodies.find(x => x.label === 'wrecker'); if (b) { b.vx = 700; b.vy = -260; } }, 600);
+updateStats();
+requestAnimationFrame(loop);
+// test hook: lets automated checks read live state
+window.__game = { get bodies() { return bodies; }, get score() { return score; }, get scene() { return sceneId; },
+  explode, loadScene, spawnAt, setTool, get paused() { return paused; } };
+</script>
+</body>
+</html>
