@@ -1,3 +1,6 @@
+// Gravity Yard — physics sandbox game for @onichan179 (make.fun best-physics-sandbox-game-20261129-0300):
+// this hand-in program ships our own game in game/ (custom physics engine, 11 tools, 8 scenes,
+// 4 challenges) plus its 4 screenshots, and writes /output/dossier.json via vendor/makefun-game.ts.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
